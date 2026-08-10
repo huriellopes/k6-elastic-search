@@ -1,6 +1,9 @@
 services:
   k6:
     image: grafana/k6:latest
+    # host networking: o Elasticsearch local roda no host (fora deste compose),
+    # em https://localhost:9200 — assim o container enxerga o mesmo localhost.
+    network_mode: host
     env_file:
       - .env
     volumes:
