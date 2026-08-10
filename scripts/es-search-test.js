@@ -36,6 +36,9 @@ const SEARCH_TERMS = (__ENV.SEARCH_TERMS || 'termo1,termo2,termo3').split(',');
 // porque grava dados no índice — só habilite em ambiente que pode receber carga de escrita.
 const ENABLE_WRITE_SCENARIO = (__ENV.ENABLE_WRITE_SCENARIO || 'false') === 'true';
 
+// Pula validação do certificado TLS — útil contra cluster local com certificado autoassinado.
+const ES_INSECURE_SKIP_TLS_VERIFY = (__ENV.ES_INSECURE_SKIP_TLS_VERIFY || 'false') === 'true';
+
 // ---------- Headers de autenticação ----------
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -61,6 +64,7 @@ const bulkErrorRate = new Rate('es_bulk_errors');
 
 // ---------- Opções do teste ----------
 export const options = {
+  insecureSkipTLSVerify: ES_INSECURE_SKIP_TLS_VERIFY,
   scenarios: {
     // Cenário principal: buscas (read-heavy, é o padrão de uso mais comum em ES)
     search_load: {
@@ -103,7 +107,7 @@ export function searchScenario() {
       query: {
         multi_match: {
           query: term,
-          fields: ['*'], // troque pelos campos reais do seu mapping, ex: ['titulo^2', 'descricao']
+          fields: ['nome^2', 'descricao', 'categoria'], // campos reais do mapping do índice "produtos"
         },
       },
       size: 20,
@@ -131,6 +135,12 @@ export function searchScenario() {
   });
 
   sleep(1);
+}
+
+// Export default: usado quando --vus/--duration são passados via CLI, o que
+// substitui inteiramente os `scenarios` acima e faz o k6 exigir uma função "default".
+export default function () {
+  searchScenario();
 }
 
 // ---------- Cenário: bulk index (escrita) — opcional ----------

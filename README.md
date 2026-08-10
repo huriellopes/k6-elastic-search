@@ -1,8 +1,20 @@
 # k6 — testes de carga no Elasticsearch
 
-Projeto para rodar testes de carga (k6) contra um cluster Elasticsearch que
-fica em **outro servidor**. Nada aqui aponta para um host real — configure
-o `.env` antes de rodar.
+Projeto para rodar testes de carga (k6) contra um cluster Elasticsearch.
+Pode apontar tanto para um servidor remoto quanto para uma instância
+Elasticsearch **local já rodando no host** — configure o `.env` antes de
+rodar.
+
+## Configuração atual (`.env`) — cluster local
+
+O `.env` deste ambiente aponta para o Elasticsearch local que já está rodando
+via Docker (containers `es01`/`kibana`/`logstash`, fora deste projeto),
+em `https://localhost:9200`, com auth básica e certificado TLS autoassinado
+(por isso `ES_INSECURE_SKIP_TLS_VERIFY=true`). O índice de teste é `produtos`
+(7 docs de exemplo) e `SEARCH_TERMS` usa termos reais desses docs.
+
+O serviço `k6` do `docker-compose.yml` usa `network_mode: host` para
+enxergar o `localhost:9200` do host de dentro do container.
 
 ## Estrutura
 
@@ -32,7 +44,9 @@ docker compose run --rm k6
 Passando opções extras do k6 (ex.: sobrescrever VUs/duração pontualmente):
 
 ```bash
-docker compose run --rm k6 run /scripts/es-search-test.js --vus 10 --duration 30s
+# não repita "run /scripts/es-search-test.js" — o entrypoint do serviço já inclui isso;
+# passe só os argumentos extras, senão o k6 recebe o script duas vezes e erra.
+docker compose run --rm k6 --vus 10 --duration 30s
 ```
 
 Sem Docker, instalando o k6 nativo ([instruções oficiais](https://k6.io/docs/get-started/installation/)):
