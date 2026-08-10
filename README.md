@@ -5,18 +5,9 @@ Pode apontar tanto para um servidor remoto quanto para uma instância
 Elasticsearch **local já rodando no host** — configure o `.env` antes de
 rodar.
 
-## Configuração atual (`.env`) — cluster local
-
-O `.env` deste ambiente aponta para o Elasticsearch local que já está rodando
-via Docker (containers `es01`/`kibana`/`logstash`, fora deste projeto),
-em `https://localhost:9200`, com auth básica e certificado TLS autoassinado
-(por isso `ES_INSECURE_SKIP_TLS_VERIFY=true`). O índice de teste é
-`bancocliente` (~10k docs, dataset público "Credit Card Customer Attrition"
-via Logstash) e `SEARCH_TERMS` usa termos reais dos campos categóricos
-(`Card_Category`, `Education_Level`, `Marital_Status`, `Attrition_Flag`).
-
-O serviço `k6` do `docker-compose.yml` usa `network_mode: host` para
-enxergar o `localhost:9200` do host de dentro do container.
+Se o Elasticsearch alvo estiver rodando local no host (fora deste projeto),
+o serviço `k6` do `docker-compose.yml` usa `network_mode: host` — assim ele
+enxerga o `localhost` do host de dentro do container.
 
 ## Estrutura
 
@@ -59,15 +50,19 @@ k6 run --env-file .env scripts/es-search-test.js
 
 ## O que o script faz
 
-- **`setup()`**: chama `_cluster/health` antes da carga para validar
-  conectividade/credenciais.
+- **`setup()`**: chama `_cluster/health` e `${ES_INDEX}/_count` antes da carga,
+  pra validar conectividade/credenciais e deixar claro no log qual índice e
+  quantos documentos o teste está batendo.
 - **Cenário `search_load`** (ligado por padrão): rampa 0→10→30 VUs, busca
-  `multi_match` num índice, com thresholds de latência (`p95<500ms`,
-  `p99<1500ms`) e taxa de erro (`<1%`).
+  `multi_match` num índice, com thresholds de latência e taxa de erro (`<1%`).
+  Os thresholds de latência são configuráveis via `ES_THRESHOLD_P95_MS`,
+  `ES_THRESHOLD_P99_MS` e `ES_SEARCH_THRESHOLD_P95_MS` (padrão 500/1500/400ms,
+  pensado pra cluster local pequeno — em cluster remoto/grande, com busca
+  full-text pesada, sobrescreva com valores realistas via `.env`).
 - **Cenário `bulk_write_load`** (desligado por padrão, `ENABLE_WRITE_SCENARIO=true`
   para ligar): indexa documentos de teste via `_bulk`. Só ative em índice que
   pode receber carga de escrita de teste.
 
-Edite `scripts/es-search-test.js` para ajustar campos do `multi_match`,
-o corpo do documento do bulk, os `stages` (VUs/duração) e os thresholds
-conforme o SLA real do cluster.
+Edite `scripts/es-search-test.js` para ajustar campos do `multi_match`
+(`fields: [...]` em `searchScenario`) e o corpo do documento do bulk conforme
+o mapping real do índice alvo.
