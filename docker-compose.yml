@@ -1,0 +1,8 @@
+services:
+  k6:
+    image: grafana/k6:latest
+    env_file:
+      - .env
+    volumes:
+      - ./scripts:/scripts
+    entrypoint: ["k6", "run", "/scripts/es-search-test.js"]
