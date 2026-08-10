@@ -10,8 +10,10 @@ rodar.
 O `.env` deste ambiente aponta para o Elasticsearch local que já está rodando
 via Docker (containers `es01`/`kibana`/`logstash`, fora deste projeto),
 em `https://localhost:9200`, com auth básica e certificado TLS autoassinado
-(por isso `ES_INSECURE_SKIP_TLS_VERIFY=true`). O índice de teste é `produtos`
-(7 docs de exemplo) e `SEARCH_TERMS` usa termos reais desses docs.
+(por isso `ES_INSECURE_SKIP_TLS_VERIFY=true`). O índice de teste é
+`bancocliente` (~10k docs, dataset público "Credit Card Customer Attrition"
+via Logstash) e `SEARCH_TERMS` usa termos reais dos campos categóricos
+(`Card_Category`, `Education_Level`, `Marital_Status`, `Attrition_Flag`).
 
 O serviço `k6` do `docker-compose.yml` usa `network_mode: host` para
 enxergar o `localhost:9200` do host de dentro do container.

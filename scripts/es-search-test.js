@@ -39,6 +39,13 @@ const ENABLE_WRITE_SCENARIO = (__ENV.ENABLE_WRITE_SCENARIO || 'false') === 'true
 // Pula validação do certificado TLS — útil contra cluster local com certificado autoassinado.
 const ES_INSECURE_SKIP_TLS_VERIFY = (__ENV.ES_INSECURE_SKIP_TLS_VERIFY || 'false') === 'true';
 
+// Thresholds de latência (ms) — os padrões abaixo servem pra cluster local pequeno.
+// Contra um cluster remoto/grande, sobrescreva via env (ex: buscas em índice com
+// milhões de docs e análise de texto legitimamente levam segundos, não ms).
+const THRESHOLD_P95_MS = Number(__ENV.ES_THRESHOLD_P95_MS || 500);
+const THRESHOLD_P99_MS = Number(__ENV.ES_THRESHOLD_P99_MS || 1500);
+const SEARCH_THRESHOLD_P95_MS = Number(__ENV.ES_SEARCH_THRESHOLD_P95_MS || 400);
+
 // ---------- Headers de autenticação ----------
 function authHeaders() {
   const headers = { 'Content-Type': 'application/json' };
@@ -90,11 +97,11 @@ export const options = {
     }),
   },
   thresholds: {
-    // SLA gerais — ajuste os números para o que fizer sentido pro seu cluster
-    http_req_duration: ['p(95)<500', 'p(99)<1500'],
+    // SLA gerais — ajustáveis via ES_THRESHOLD_P95_MS / ES_THRESHOLD_P99_MS / ES_SEARCH_THRESHOLD_P95_MS
+    http_req_duration: [`p(95)<${THRESHOLD_P95_MS}`, `p(99)<${THRESHOLD_P99_MS}`],
     http_req_failed: ['rate<0.01'],
     es_search_errors: ['rate<0.01'],
-    es_search_duration: ['p(95)<400'],
+    es_search_duration: [`p(95)<${SEARCH_THRESHOLD_P95_MS}`],
   },
 };
 
@@ -107,7 +114,9 @@ export function searchScenario() {
       query: {
         multi_match: {
           query: term,
-          fields: ['nome^2', 'descricao', 'categoria'], // campos reais do mapping do índice "produtos"
+          // texto do documento judicial (PJe/eproc/SIAP) — de propósito NÃO inclui
+          // campos de parte/processo (partes_*, representantes_*), que são dado sensível
+          fields: ['documento.texto'],
         },
       },
       size: 20,
@@ -189,5 +198,17 @@ export function setup() {
     );
   } else {
     console.log(`Cluster health: ${res.body}`);
+  }
+
+  // Mostra qual índice o teste vai bater e quantos documentos ele tem,
+  // pra deixar claro contra o que os resultados foram medidos.
+  const countRes = http.get(`${ES_URL}/${ES_INDEX}/_count`, { headers: authHeaders() });
+  if (countRes.status !== 200) {
+    console.warn(
+      `Aviso: não foi possível contar documentos em "${ES_INDEX}" (status ${countRes.status}). Confira ES_INDEX.`
+    );
+  } else {
+    const total = JSON.parse(countRes.body).count;
+    console.log(`Índice alvo: "${ES_INDEX}" — ${total} documento(s)`);
   }
 }
