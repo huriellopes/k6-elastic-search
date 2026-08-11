@@ -19,6 +19,10 @@ import { Rate, Trend } from 'k6/metrics';
  *   k6 run -e ES_URL=... -e ES_INDEX=... \
  *     -e ES_AUTH_MODE=basic -e ES_USER=elastic -e ES_PASS=senha \
  *     k6-elasticsearch-load-test.js
+ *
+ * Outras variáveis aceitas (ver README.md para a lista completa):
+ *   ES_INSECURE_SKIP_TLS_VERIFY, SEARCH_TERMS, ENABLE_WRITE_SCENARIO,
+ *   ES_THRESHOLD_P95_MS, ES_THRESHOLD_P99_MS, ES_SEARCH_THRESHOLD_P95_MS
  * ============================================================ */
 
 // ---------- Config vinda do ambiente (preencha na hora de rodar) ----------
